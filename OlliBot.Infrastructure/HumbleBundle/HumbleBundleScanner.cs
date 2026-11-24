@@ -30,8 +30,14 @@ public class HumbleBundleScanner(ILogger<IHumbleBundleScanner> logger, IConfigur
 
         await page.GotoAsync("https://www.humblebundle.com/" + type);
 
-        ILocator bundles = page.Locator(".full-tile-view.one-third.bundle");
+        //ILocator bundles = page.Locator("[data-testid='product-card']");
+        ILocator bundles = page.GetByTestId("product-card");
         int bundleCount = await bundles.CountAsync();
+        if (bundleCount == 0)
+        {
+            logger.LogWarning("No bundles found for type {BundleType}", bundleType);
+            return Array.Empty<ScannedHumbleBundle>();
+        }
         logger.LogInformation("Found {BundleCount} bundles of type {BundleType}", bundleCount, bundleType);
 
         var tasks = new List<Task>();
@@ -76,7 +82,11 @@ public class HumbleBundleScanner(ILogger<IHumbleBundleScanner> logger, IConfigur
         await semaphore.WaitAsync();
 
         ILocator bundle = bundles.Nth(index);
-        string bundleName = await bundle.Locator(".name").InnerHTMLAsync();
+        string bundleName = (await bundle
+            .GetByTestId("product-card-footer")
+            .GetByTestId("product-link")
+            .InnerTextAsync()).Trim();
+
         logger.LogInformation("Processing bundle {BundleName}", bundleName);
 
         var humbleBundle = new ScannedHumbleBundle
@@ -85,7 +95,16 @@ public class HumbleBundleScanner(ILogger<IHumbleBundleScanner> logger, IConfigur
             BundleType = bundleType,
         };
 
-        string href = await bundle.GetAttributeAsync("href") ?? throw new Exception();
+        ILocator productLink = bundle
+            .GetByTestId("product-card-footer")
+            .GetByTestId("product-link");
+
+        string title = (await productLink.InnerTextAsync()).Trim();
+
+        string href = await productLink.GetAttributeAsync("href")
+            ?? throw new InvalidOperationException("Bundle URL could not be found.");
+
+        //string href = await bundle.GetByTestId("product-link").GetAttributeAsync("href") ?? throw new Exception();
         try
         {
             await ParseBundle(context, href, humbleBundle);
@@ -114,45 +133,60 @@ public class HumbleBundleScanner(ILogger<IHumbleBundleScanner> logger, IConfigur
         var uri = new Uri(page.Url);
         bundle.Url = uri.GetLeftPart(UriPartial.Path);
 
-        await page.Locator("p.marketing-blurb").WaitForAsync(new LocatorWaitForOptions
-        {
-            Timeout = 10000
-        });
+        //await page.Locator("p.marketing-blurb").WaitForAsync(new LocatorWaitForOptions
+        //{
+        //    Timeout = 10000
+        //});
 
         //await RemoveCookiesBannerAsync(page);
         await AcceptCookiesAsync(page);
 
-        bundle.Description = await page.Locator("p.marketing-blurb").EvaluateAsync<string>(@"
-element => {
-    const clone = element.cloneNode(true);
-    clone.querySelector('span')?.remove();
-    return clone.innerText.trim();
-}");
+        var descriptionLocator = page.Locator("h1 + div.html-text:visible");
 
+        bundle.Description = await descriptionLocator.CountAsync() > 0
+            ? await descriptionLocator.InnerTextAsync()
+            : string.Empty;
 
-        ILocator noteLocator = page.Locator("p.marketing-blurb span").First;
+        ILocator noteLocator = page.Locator(
+            "div.flex.flex-col.gap-2 > p.text-sm.font-normal.leading-5.text-amber-400:visible");
 
         bundle.Note = await noteLocator.CountAsync() > 0
             ? await noteLocator.InnerTextAsync()
             : string.Empty;
 
-        string? imageUrl = await page.Locator("img.bundle-logo").First.GetAttributeAsync("src");
+        string? imageUrl = "https://www.humblebundle.com" + await page
+            .GetByTestId("bundle-logo")
+            .Locator("img:visible")
+            .GetAttributeAsync("src");
+
         bundle.ImageUrl = imageUrl ?? string.Empty;
 
-        ILocator hoursLocator = page.Locator(".js-hours").First;
-        var hours = await ParseTimeElement(bundle.Name, hoursLocator);
+        string countdown = (await page
+            .GetByTestId("bundle-countdown")
+            .Locator("p:visible")
+            .InnerTextAsync())
+            .Trim();
 
-        ILocator daysLocator = page.Locator(".js-days").First;
-        var days = await ParseTimeElement(bundle.Name, daysLocator);
 
-        ILocator minutesLocator = page.Locator(".js-minutes").First;
-        var minutes = await ParseTimeElement(bundle.Name, minutesLocator);
 
-        DateTime expiryDate = DateTime.UtcNow.Add(new TimeSpan(days, hours, minutes, 0));
+        //ILocator countdownLocator = page.GetByTestId("bundle-countdown");
+
+        //ILocator hoursLocator = page.Locator(".js-hours").First;
+        //var hours = await ParseTimeElement(bundle.Name, hoursLocator);
+
+        //ILocator daysLocator = page.Locator(".js-days").First;
+        //var days = await ParseTimeElement(bundle.Name, daysLocator);
+
+        //ILocator minutesLocator = page.Locator(".js-minutes").First;
+        //var minutes = await ParseTimeElement(bundle.Name, minutesLocator);
+
+        DateTime expiryDate = DateTime.UtcNow.Add(ParseCountdown(countdown));
 
         bundle.ExpiryDate = expiryDate;
 
-        ILocator tierFilters = page.Locator(".js-tier-filter.chip");
+        ILocator tierFilters = page.Locator(
+            "div[role='group'] > button[role='radio']:visible"); 
+        
         int tierCount = Math.Max(1, await tierFilters.CountAsync());
 
         for (int tier = 0; tier < tierCount; tier++)
@@ -162,29 +196,32 @@ element => {
                 Tier = tierCount - tier
             };
             ILocator tierFilter = tierFilters.Nth(tier);
+
             if (await tierFilter.IsVisibleAsync())
                 await tierFilter.ClickAsync();
 
-            ILocator bundleItems = page.Locator(".tier-item-view");
+            ILocator bundleItems = page.GetByTestId("bundle-item-card");
 
-            if (tier != 0)
-            {
-                await page.WaitForFunctionAsync("() => !document.querySelector('.tier-item-view.flipping')");
-            }
+            //if (tier != 0)
+            //{
+            //    await page.WaitForFunctionAsync("() => !document.querySelector('.tier-item-view.flipping')");
+            //}
+            string price = (await tierFilter
+                .Locator("span.text-base.leading-6")
+                .InnerTextAsync()).Trim();            
+            
+            //string priceHeader = await page.Locator(".tier-header.js-tier-header").First.InnerTextAsync();
 
-            string priceHeader = await page.Locator(".tier-header.js-tier-header").First.InnerTextAsync();
-
-            bundleTier.Price = ExtractPrice(priceHeader);
+            //bundleTier.Price = ExtractPrice(price);
 
             int itemCount = await bundleItems.CountAsync();
 
             for (int item = 0; item < itemCount; item++)
             {
-                string title = await bundleItems.Nth(item).Locator(".item-title").InnerTextAsync();
+                string title = await bundleItems.Nth(item).Locator(@"div.line-clamp-2.font-extrabold.break-words.text-slate-50.text-xs.leading-4.lg\:text-sm.lg\:leading-5").InnerTextAsync();
 
-                ILocator extraInfoLocator = bundleItems
-                    .Nth(item)
-                    .Locator(".extra-info.fine-print");
+                ILocator extraInfoLocator = bundleItems.Nth(item)
+                    .Locator(".bg-informational.text-informational-foreground.rounded-full");
 
                 string extraInfo = await extraInfoLocator.CountAsync() > 0
                     ? await extraInfoLocator.InnerTextAsync()
@@ -235,6 +272,24 @@ element => {
                decimal.TryParse(match.Groups[1].Value, out decimal price)
             ? price
             : 0m;
+    }
+
+    private static TimeSpan ParseCountdown(string countdown)
+    {
+        Match match = Regex.Match(countdown,
+            @"(?:Offer Ends in\s+)?(?:(\d+)d\s*:\s*)?(?:(\d+)h\s*:\s*)?(?:(\d+)m\s*:\s*)?(\d+)s$");
+
+        if (!match.Success)
+        {
+            throw new FormatException($"Invalid countdown format: {countdown}");
+        }
+
+        int.TryParse(match.Groups[1].Value, out int days);
+        int.TryParse(match.Groups[2].Value, out int hours);
+        int.TryParse(match.Groups[3].Value, out int minutes);
+        int.TryParse(match.Groups[4].Value, out int seconds);
+
+        return new TimeSpan(days, hours, minutes, seconds);
     }
 
     private static async Task RemoveCookiesBannerAsync(IPage page)
