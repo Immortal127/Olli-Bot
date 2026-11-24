@@ -114,7 +114,8 @@ public class EmoteRankingSlashCommands(
                 }
 
                 // GuildEmote.ToString() produces the Discord emote mention.
-                rankings.AppendLine($"## {rank}. {emote} - {count}");
+                rankings.AppendLine($"# {rank + ".",-4} {emote} - {count}");
+                rank++;
             }
 
             long timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
