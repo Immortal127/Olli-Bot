@@ -139,23 +139,14 @@ element => {
         string? imageUrl = await page.Locator("img.bundle-logo").First.GetAttributeAsync("src");
         bundle.ImageUrl = imageUrl ?? string.Empty;
 
-        int.TryParse(await page.Locator(".js-hours").First.InnerTextAsync(), out int hours);
+        ILocator hoursLocator = page.Locator(".js-hours").First;
+        var hours = await ParseTimeElement(bundle.Name, hoursLocator);
 
-        ILocator daysLocator = page.Locator(".js-days");
-
-        int days = 0;
-
-        if (await daysLocator.CountAsync() > 0)
-        {
-            int.TryParse(await daysLocator.First.InnerTextAsync(), out days);
-        }
+        ILocator daysLocator = page.Locator(".js-days").First;
+        var days = await ParseTimeElement(bundle.Name, daysLocator);
 
         ILocator minutesLocator = page.Locator(".js-minutes").First;
-        int minutes = 0;
-        if (await minutesLocator.CountAsync() > 0)
-        {
-            int.TryParse(await minutesLocator.InnerTextAsync(), out minutes);
-        }
+        var minutes = await ParseTimeElement(bundle.Name, minutesLocator);
 
         DateTime expiryDate = DateTime.UtcNow.Add(new TimeSpan(days, hours, minutes, 0));
 
@@ -212,6 +203,28 @@ element => {
         }
         await page.CloseAsync();
         return bundle;
+    }
+
+    private async Task<int> ParseTimeElement(string bundleName, ILocator timeLocator)
+    {
+        int time = 0;
+        try
+        {
+            if (await timeLocator.CountAsync() > 0)
+            {
+                _ = int.TryParse(
+                    await timeLocator.First.InnerTextAsync(
+                        new LocatorInnerTextOptions { Timeout = 2000 }),
+                    out time);
+            }
+        }
+        catch (TimeoutException)
+        {
+            logger.LogWarning("Timeout while trying to get days for bundle {BundleName}", bundleName);
+            time = 0;
+        }
+
+        return time;
     }
 
     private static decimal ExtractPrice(string priceHeader)
