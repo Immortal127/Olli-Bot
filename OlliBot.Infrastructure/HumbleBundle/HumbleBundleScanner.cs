@@ -167,8 +167,6 @@ public class HumbleBundleScanner(ILogger<IHumbleBundleScanner> logger, IConfigur
             .InnerTextAsync())
             .Trim();
 
-
-
         //ILocator countdownLocator = page.GetByTestId("bundle-countdown");
 
         //ILocator hoursLocator = page.Locator(".js-hours").First;
@@ -212,7 +210,7 @@ public class HumbleBundleScanner(ILogger<IHumbleBundleScanner> logger, IConfigur
             
             //string priceHeader = await page.Locator(".tier-header.js-tier-header").First.InnerTextAsync();
 
-            //bundleTier.Price = ExtractPrice(price);
+            bundleTier.Price = ExtractPrice(price);
 
             int itemCount = await bundleItems.CountAsync();
 
