@@ -3,6 +3,7 @@ name: OlliBot installer
 on:
   pull_request:
     branches: [main, dev]
+    types: [opened, reopened, synchronize, labeled, edited]
 
 permissions:
   contents: read
@@ -10,6 +11,12 @@ permissions:
 jobs:
   unit-tests:
     name: Unit tests
+    # Test PR updates on both branches and verify the commit again on request.
+    if: >-
+      github.event.action == 'opened' || github.event.action == 'reopened' ||
+      github.event.action == 'synchronize' || github.event.changes.base.ref.from != '' ||
+      (github.base_ref == 'dev' && github.event.action == 'labeled' &&
+       github.event.label.name == 'run-ci')
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -24,6 +31,8 @@ jobs:
   installer:
     name: Build installer
     needs: unit-tests
+    # On dev, only adding the label requests an installer for this commit.
+    if: github.base_ref == 'main' || github.event.action == 'labeled'
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4

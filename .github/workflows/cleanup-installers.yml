@@ -14,9 +14,19 @@ concurrency:
 
 jobs:
   cleanup:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-latest
     steps:
+      - name: Check whether the installer job ran
+        id: installer
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ran=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ github.event.workflow_run.id }}/attempts/${{ github.event.workflow_run.run_attempt }}/jobs" --jq 'any(.jobs[]; .name == "Build installer" and .conclusion != "skipped")')
+          echo "ran=$ran" >> "$GITHUB_OUTPUT"
       - name: Keep the five newest Windows installers
+        if: github.event_name == 'workflow_dispatch' || steps.installer.outputs.ran == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
