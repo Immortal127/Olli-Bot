@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.13.12514.329 stable
+VisualStudioVersion = 18.13.12514.329
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OlliBot.Tests", "OlliBot.Tests\OlliBot.Tests.csproj", "{144A6C6B-98AF-4C6E-9DE8-876DD9E4839C}"
 EndProject
@@ -24,6 +24,7 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "workflows", "workflows", "{E6C4A2EF-F161-422C-A248-30E7E1DD76D5}"
 	ProjectSection(SolutionItems) = preProject
 		.github\workflows\ci.yml = .github\workflows\ci.yml
+		.github\workflows\cleanup-installers.yml = .github\workflows\cleanup-installers.yml
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Inno Setup", "Inno Setup", "{FB326C9B-551D-40DD-8755-F74D92538789}"
