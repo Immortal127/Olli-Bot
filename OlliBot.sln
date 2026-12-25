@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.5.1.0
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12514.329 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OlliBot.Tests", "OlliBot.Tests\OlliBot.Tests.csproj", "{144A6C6B-98AF-4C6E-9DE8-876DD9E4839C}"
 EndProject
@@ -12,6 +12,25 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OlliBot.Infrastructure", "OlliBot.Infrastructure\OlliBot.Infrastructure.csproj", "{C85CC566-E56D-4B68-A630-0AFA9B0A0EE3}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "OlliBot.Bot", "OlliBot.Bot\OlliBot.Bot.csproj", "{4CF92901-775D-55CD-A798-C4CDAAEA54DA}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{CC503C03-0AB6-43E7-BF51-B3B38B12B62B}"
+	ProjectSection(SolutionItems) = preProject
+		.gitignore = .gitignore
+		README.md = README.md
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = ".github", ".github", "{6ABFE7B5-1422-41C3-981C-240588F50AE9}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "workflows", "workflows", "{E6C4A2EF-F161-422C-A248-30E7E1DD76D5}"
+	ProjectSection(SolutionItems) = preProject
+		.github\workflows\ci.yml = .github\workflows\ci.yml
+	EndProjectSection
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Inno Setup", "Inno Setup", "{FB326C9B-551D-40DD-8755-F74D92538789}"
+	ProjectSection(SolutionItems) = preProject
+		installer\OlliBot.iss = installer\OlliBot.iss
+		installer\Service.ps1 = installer\Service.ps1
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -42,6 +61,9 @@ Global
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{E6C4A2EF-F161-422C-A248-30E7E1DD76D5} = {6ABFE7B5-1422-41C3-981C-240588F50AE9}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {4E2DF51E-6134-41D1-ADA9-48C64B2B36EA}
