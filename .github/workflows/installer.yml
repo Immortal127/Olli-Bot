@@ -8,7 +8,8 @@ permissions:
   contents: read
 
 jobs:
-  installer:
+  unit-tests:
+    name: Unit tests
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +20,16 @@ jobs:
         run: dotnet build OlliBot.sln -c Release
       - name: Run unit tests
         run: dotnet test OlliBot.sln -c Release --no-build
+
+  installer:
+    name: Build installer
+    needs: unit-tests
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
       - name: Publish Windows bot
         run: dotnet publish OlliBot.Bot/OlliBot.Bot.csproj -c Release -r win-x64 --self-contained -o artifacts/publish
       - name: Compile installer
