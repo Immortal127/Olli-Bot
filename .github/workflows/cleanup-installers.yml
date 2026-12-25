@@ -1,0 +1,47 @@
+name: Clean up OlliBot installers
+
+on:
+  workflow_run:
+    workflows: [OlliBot installer]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: cleanup-ollibot-installers
+
+jobs:
+  cleanup:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check whether the installer job ran
+        id: installer
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ran=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/${{ github.event.workflow_run.id }}/attempts/${{ github.event.workflow_run.run_attempt }}/jobs" --jq 'any(.jobs[]; .name == "Build installer" and .conclusion != "skipped")')
+          echo "ran=$ran" >> "$GITHUB_OUTPUT"
+      - name: Keep the five newest Windows installers
+        if: github.event_name == 'workflow_dispatch' || steps.installer.outputs.ran == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $endpoint = "repos/$env:GITHUB_REPOSITORY/actions/artifacts"
+          $pages = gh api --paginate --slurp "${endpoint}?name=OlliBot-win-x64&per_page=100"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list installer artifacts.' }
+
+          $installers = $pages | ConvertFrom-Json |
+            ForEach-Object { $_.artifacts } |
+            Where-Object { $_.name -ceq 'OlliBot-win-x64' -and -not $_.expired } |
+            Sort-Object -Property created_at, id -Descending
+
+          $installers | Select-Object -Skip 5 | ForEach-Object {
+            Write-Host "Deleting installer artifact $($_.id) from $($_.created_at)"
+            gh api --method DELETE "$endpoint/$($_.id)"
+            if ($LASTEXITCODE -ne 0) { throw "Could not delete artifact $($_.id)." }
+          }
