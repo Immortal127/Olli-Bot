@@ -1,0 +1,32 @@
+name: OlliBot installer
+
+on:
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Build solution
+        run: dotnet build OlliBot.sln -c Release
+      - name: Run unit tests
+        run: dotnet test OlliBot.sln -c Release --no-build
+      - name: Publish Windows bot
+        run: dotnet publish OlliBot.Bot/OlliBot.Bot.csproj -c Release -r win-x64 --self-contained -o artifacts/publish
+      - name: Compile installer
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe'
+          & $compiler installer/OlliBot.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OlliBot-win-x64
+          path: artifacts/installer/OlliBot-Setup.exe
+          if-no-files-found: error
